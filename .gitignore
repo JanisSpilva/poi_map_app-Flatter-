@@ -32,7 +32,7 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
-
+web/index.html
 # Symbolication related
 app.*.symbols
 
