@@ -46,39 +46,60 @@ class _MapScreenState extends State<MapScreen> {
     }
 
   Future<void> _loadPois() async {
-    setState(() {
-      _markers.add(
-        Marker(
-          markerId: const MarkerId('poi_1'),
-          position: const LatLng(56.9496, 24.1052),
-          infoWindow: const InfoWindow(title: 'Test POI'),
-          onTap: () {
-            Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const PoiDetailScreen(
-                  title: 'Test POI',
-                  address: 'Riga, Latvia',
-                  history: 'This is test history.',
-                  information: 'This is test information.',
-                  tags: 'test, riga, map',
-                  photoPaths: [],
-                ),
-              ),
-            );
-          },
+    final db = await AppDatabase.database;
+
+    final pois = await db.query(
+      'pois',
+      where: 'sync_status != ?',
+      whereArgs: ['deleted_pending'],
+    );
+
+    final markers = pois.map((poi) {
+      return Marker(
+        markerId: MarkerId(poi['id'].toString()),
+        position: LatLng(
+          (poi['latitude'] as num).toDouble(),
+          (poi['longitude'] as num).toDouble(),
         ),
+        infoWindow: InfoWindow(
+          title: poi['title']?.toString() ?? '',
+          snippet: poi['address']?.toString() ?? '',
+        ),
+        onTap: () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => PoiDetailScreen(
+                title: poi['title']?.toString() ?? '',
+                address: poi['address']?.toString() ?? '',
+                history: poi['history']?.toString() ?? '',
+                information: poi['information']?.toString() ?? '',
+                tags: poi['tags']?.toString() ?? '',
+                photoPaths: const [],
+              ),
+            ),
+          );
+        },
       );
+    }).toSet();
+
+    setState(() {
+      _markers.clear();
+      _markers.addAll(markers);
     });
   }
 
-  void _addNewPoi() {
-    Navigator.push(
+  Future<void> _addNewPoi() async {
+    final saved = await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => const PoiFormScreen(),
       ),
     );
+
+    if (saved == true) {
+      _loadPois();
+    }
   }
 
   @override
@@ -134,6 +155,10 @@ class _MapScreenState extends State<MapScreen> {
               ),
             ),
         ],
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: _addNewPoi,
+        child: const Icon(Icons.add),
       ),
     );
   }

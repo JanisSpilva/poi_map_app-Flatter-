@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import '../services/photo_service.dart';
+import '../database/app_database.dart';
+import '../services/sync_status.dart';
+
 
 class PoiFormScreen extends StatefulWidget {
   const PoiFormScreen({super.key});
@@ -21,11 +24,42 @@ class _PoiFormScreenState extends State<PoiFormScreen> {
   final PhotoService _photoService = PhotoService();
   final List<String> _photoPaths = [];
 
-  void _savePoi() {
+  Future<void> _savePoi() async {
     if (!_formKey.currentState!.validate()) return;
 
-    // Later: save to SQLite
-    Navigator.pop(context);
+    final db = await AppDatabase.database;
+    final now = DateTime.now().toIso8601String();
+    final poiId = DateTime.now().millisecondsSinceEpoch.toString();
+
+    await db.insert('pois', {
+      'id': poiId,
+      'title': titleController.text.trim(),
+      'address': addressController.text.trim(),
+      'latitude': double.parse(latitudeController.text.trim()),
+      'longitude': double.parse(longitudeController.text.trim()),
+      'history': historyController.text.trim(),
+      'information': informationController.text.trim(),
+      'tags': tagsController.text.trim(),
+      'created_at': now,
+      'updated_at': now,
+      'sync_status': SyncStatus.localNew,
+    });
+
+    for (final path in _photoPaths) {
+      final photoId = DateTime.now().microsecondsSinceEpoch.toString();
+
+      await db.insert('poi_photos', {
+        'id': photoId,
+        'poi_id': poiId,
+        'local_path': path,
+        'drive_file_id': null,
+        'created_at': now,
+        'sync_status': SyncStatus.localNew,
+      });
+    }
+
+    if (!mounted) return;
+    Navigator.pop(context, true);
   }
 
   @override
